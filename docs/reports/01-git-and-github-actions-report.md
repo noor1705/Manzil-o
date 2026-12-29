@@ -2,8 +2,8 @@
 
 Project: **Manzilo** (DevOps semester deliverable)
 Repository: `https://github.com/noor1705/Manzil-o.git`
-Person 1 (repo owner side, push access): work performed on branch `feat/Chat`
-Person 2 (collaborator side): works on branch `feat/auth` on a separate machine; commands listed in §Person-2 below.
+Person 1 — **noor1705**, repository owner, push access; branch `feat/Chat` (chat features + pipeline files). GitHub web actions and Actions-tab screenshots come from this account.
+Person 2 — collaborator; works on branch `feat/auth` on a separate machine; commands listed in §Person-2 below.
 
 > Replace every `[[SCREENSHOT n]]` marker with a real screenshot taken at that
 > point. Terminal screenshots come from this machine; GitHub web screenshots
@@ -16,8 +16,8 @@ Person 2 (collaborator side): works on branch `feat/auth` on a separate machine;
 Identity and defaults (Person 1 machine):
 
 ```bash
-git config --global user.name  "Muhammad-Abdullah3"
-git config --global user.email "maabdullah.rhs@gmail.com"
+git config --global user.name  "<this developer's GitHub name>"
+git config --global user.email "<this developer's GitHub email>"
 git config --global init.defaultBranch main
 git config --global pull.rebase false
 git config --global core.autocrlf input    # Linux
@@ -27,9 +27,9 @@ Verification:
 
 ```bash
 $ git config user.name
-Muhammad-Abdullah3
+<this developer's GitHub name>
 $ git config user.email
-maabdullah.rhs@gmail.com
+<this developer's GitHub email>
 ```
 
 `[[SCREENSHOT 1 — terminal showing git config user.name / user.email output]]`
