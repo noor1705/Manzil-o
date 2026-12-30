@@ -1,0 +1,45 @@
+name: Compose verify
+# CI gate for the local multi-container stack: validate docker-compose.yml,
+# build both project images, boot the backend container, and probe its
+# /health endpoint — the same image and healthcheck production uses.
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'deploy/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/compose-verify.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'deploy/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/compose-verify.yaml'
+concurrency:
+  group: compose-verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compose:
+    name: Validate and smoke-test compose stack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose file
+        run: docker compose config --quiet
+      - name: Build backend and frontend images
+        run: docker compose build manzilo-backend manzilo-frontend
+      - name: Boot backend and wait for health
+        run: docker compose up --detach --wait manzilo-backend
+      - name: Probe backend /health inside the container
+        run: |
+          docker compose exec -T manzilo-backend node -e \
+            "fetch('http://127.0.0.1:4000/health').then(r=>r.json()).then(j=>{console.log(j.status);process.exit(j.status==='ok'?0:1)}).catch(()=>process.exit(1))"
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes --remove-orphans

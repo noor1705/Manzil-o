@@ -1,0 +1,82 @@
+name: Backend CI/CD
+# Pipeline: push/tag -> install deps + syntax check -> build backend image ->
+# push to Docker Hub -> rolling update of every workload running the backend
+# image (API Deployment, digest worker Deployment, digest CronJob).
+#
+# Required repository secrets (same ones the frontend pipeline uses):
+#   DOCKERHUB_USERNAME  Docker Hub username (image namespace)
+#   DOCKERHUB_TOKEN     Docker Hub access token (read/write)
+#   KUBE_CONFIG         base64 of a kubeconfig that can reach the cluster
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/backend-cicd.yaml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Image tag to build and deploy (e.g. v1.2.0)'
+        required: true
+concurrency:
+  group: backend-cicd-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    name: Install and check backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Syntax-check server and worker entrypoints
+        run: node --check src/server.js && node --check src/workers/digestWorker.js
+  push-and-deploy:
+    name: Push image and roll out
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+      NAMESPACE: manzilo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute image reference
+        run: echo "IMAGE=docker.io/${{ secrets.DOCKERHUB_USERNAME }}/manzilo-backend:${VERSION}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ env.IMAGE }}
+      - uses: azure/setup-kubectl@v4
+      - name: Write kubeconfig
+        run: |
+          mkdir -p "${HOME}/.kube"
+          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > "${HOME}/.kube/config"
+          chmod 600 "${HOME}/.kube/config"
+      - name: Rolling update API and worker workloads
+        run: |
+          kubectl -n "${NAMESPACE}" set image deployment/manzilo-backend "backend=${IMAGE}"
+          kubectl -n "${NAMESPACE}" set image deployment/manzilo-digest-worker "digest=${IMAGE}"
+          kubectl -n "${NAMESPACE}" set image cronjob/manzilo-digest-refresh "digest=${IMAGE}"
+          kubectl -n "${NAMESPACE}" rollout status deployment/manzilo-backend
+          kubectl -n "${NAMESPACE}" rollout status deployment/manzilo-digest-worker
+          kubectl -n "${NAMESPACE}" rollout history deployment/manzilo-backend
