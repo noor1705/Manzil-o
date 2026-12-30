@@ -1,4 +1,3 @@
-
 # Manzilo
 
 A multi-agent real estate marketplace system, built for **Agents at
