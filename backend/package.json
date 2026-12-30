@@ -1,0 +1,32 @@
+{
+  "name": "manzilo-backend",
+  "version": "1.0.0",
+  "description": "Manzilo — Multi-agent rental assistant backend",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/seeds/seedDemo.js",
+    "test": "echo \"Tests not implemented yet\" && exit 0"
+  },
+  "keywords": [
+    "rental",
+    "ai",
+    "agents",
+    "olostep"
+  ],
+  "author": "Muhammad Abdullah",
+  "license": "ISC",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.109.0",
+    "axios": "^1.22.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "helmet": "^8.3.1",
+    "morgan": "^1.12.1",
+    "node-fetch": "^3.3.2",
+    "uuid": "^14.0.3",
+    "ws": "^8.23.2"
+  }
+}
