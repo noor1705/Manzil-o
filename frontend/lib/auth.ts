@@ -87,6 +87,7 @@ export function login(email: string, password: string): AuthUser | null {
   );
   if (!found) return null;
   const { password: _pw, ...rest } = found;
+  void _pw;
   const user: AuthUser = { ...rest, token: makeToken(rest) };
   if (typeof window !== 'undefined') localStorage.setItem(AUTH_KEY, JSON.stringify(user));
   return user;

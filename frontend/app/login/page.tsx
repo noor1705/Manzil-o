@@ -6,8 +6,6 @@ import Image from 'next/image';
 import { Eye, EyeOff, Building2, User, AlertCircle, ShieldCheck, LogIn } from 'lucide-react';
 import { login, DEMO_USERS } from '@/lib/auth';
 import { useAuth } from '@/lib/authContext';
-import type { UserRole } from '@/lib/auth';
-
 type Tab = 'customer' | 'dealer';
 
 const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode; desc: string }> = [
@@ -21,9 +19,9 @@ function LoginForm() {
   const { user, refresh } = useAuth();
 
   const initial = (params.get('role') as Tab) === 'dealer' ? 'dealer' : 'customer';
-  const [tab, setTab]         = useState<Tab>(initial);
-  const [email, setEmail]     = useState('');
-  const [password, setPassword] = useState('');
+const [tab, setTab] = useState<Tab>(initial);
+const [email, setEmail] = useState('');
+const [password, setPassword] = useState('');
   const [showPw, setShowPw]   = useState(false);
   const [error, setError]     = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,8 +39,7 @@ function LoginForm() {
     if (demo) { setEmail(demo.email); setPassword(demo.password); }
   }
 
-  // Auto-fill on mount
-  useEffect(() => { selectTab(initial); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+ 
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

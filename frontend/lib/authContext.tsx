@@ -32,9 +32,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  useEffect(() => {
+ useEffect(() => {
+  const timer = setTimeout(() => {
     refresh();
-  }, [refresh]);
+  }, 0);
+
+  return () => clearTimeout(timer);
+}, [refresh]);
 
   return (
     <AuthContext.Provider value={{ user, loading, refresh, logout }}>

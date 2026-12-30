@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -10,25 +11,35 @@ export function useRecentSearches() {
   const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? (JSON.parse(raw) as string[]) : [];
-      if (Array.isArray(parsed)) setRecent(parsed.filter((x) => typeof x === 'string'));
-    } catch {
-      /* corrupted or unavailable storage — ignore */
-    }
+    const timer = setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+
+        if (Array.isArray(parsed)) {
+          setRecent(parsed.filter((x) => typeof x === 'string'));
+        }
+      } catch {
+        /* corrupted or unavailable storage — ignore */
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, []);
 
   const remember = useCallback((query: string) => {
     const trimmed = query.trim();
     if (!trimmed) return;
+
     setRecent((prev) => {
       const next = [trimmed, ...prev.filter((x) => x !== trimmed)].slice(0, MAX_RECENT);
+
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
         /* ignore quota errors */
       }
+
       return next;
     });
   }, []);
@@ -39,6 +50,7 @@ export function useRecentSearches() {
     } catch {
       /* ignore */
     }
+
     setRecent([]);
   }, []);
 

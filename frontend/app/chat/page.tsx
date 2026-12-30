@@ -1,7 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Send,
   Loader2,
@@ -48,7 +48,7 @@ const CHIPS = [
 ];
 
 export default function ChatPage() {
-  const { user, loading: authLoading } = useRequireAuth(['customer', 'dealer']);
+const { loading: authLoading } = useRequireAuth(['customer', 'dealer']);
   const [sessionId] = useState(() => getSessionId());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -217,12 +217,12 @@ export default function ChatPage() {
   const isIdle = phase === 'idle' || phase === 'done';
   const hasConversation = messages.length > 0;
   const hasListings = listings.length > 0;
-  const visibleListings = useMemo(() => {
-    let out = sortListings(listings, sortKey);
-    out = filterByBudget(out, budgetCap ? Number(budgetCap) : null);
-    if (savedOnly) out = out.filter((l) => savedIds.has(l.id));
-    return out;
-  }, [listings, sortKey, budgetCap, savedOnly, savedIds]);
+ const visibleListings = (() => {
+  let out = sortListings(listings, sortKey);
+  out = filterByBudget(out, budgetCap ? Number(budgetCap) : null);
+  if (savedOnly) out = out.filter((l) => savedIds.has(l.id));
+  return out;
+})();
   const budgetApplied = budgetCap !== '' && Number(budgetCap) > 0;
   const savedInResults = listings.filter((l) => savedIds.has(l.id)).length;
 

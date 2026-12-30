@@ -104,7 +104,7 @@ const TRIGGERS = [
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AgentsPage() {
-  const { user, loading: authLoading } = useRequireAuth(['dealer']);
+ const { loading: authLoading } = useRequireAuth(['dealer']);
   const [logs, setLogs] = useState<AgentLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -124,9 +124,13 @@ export default function AgentsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
+ useEffect(() => {
+  const timer = setTimeout(() => {
+    void fetchLogs();
+  }, 0);
+
+  return () => clearTimeout(timer);
+}, [fetchLogs]);
 
   useEffect(() => {
     if (autoRefresh) {
@@ -138,12 +142,18 @@ export default function AgentsPage() {
   }, [autoRefresh, fetchLogs]);
 
   function toggleExpand(id: string) {
-    setExpanded(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
+  setExpanded(prev => {
+    const next = new Set(prev);
+
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+
+    return next;
+  });
+}
 
   async function triggerAgent(t: typeof TRIGGERS[0]) {
     setTriggering(t.id);
