@@ -1,0 +1,54 @@
+# Manzilo digest worker — Deployment #4 of the semester project.
+# Runs the same backend image as the API but with a different command, turning
+# the Admin Digest Agent into a background service. Demonstrates: Deployment
+# running a non-HTTP workload, envFrom secret injection, explicit env config,
+# long-running process without HTTP probes (the process itself is the workload).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: manzilo-digest-worker
+  namespace: manzilo
+  labels:
+    app.kubernetes.io/name: manzilo-digest-worker
+    app.kubernetes.io/component: worker
+    app.kubernetes.io/part-of: manzilo
+spec:
+  replicas: 1
+  revisionHistoryLimit: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: manzilo-digest-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: manzilo-digest-worker
+        app.kubernetes.io/component: worker
+        app.kubernetes.io/part-of: manzilo
+    spec:
+      containers:
+        - name: digest
+          image: docker.io/PLACEHOLDER_DOCKERHUB_USER/manzilo-backend:1.0.0
+          imagePullPolicy: IfNotPresent
+          command: ["node", "src/workers/digestWorker.js"]
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: WORKER_INTERVAL_SECONDS
+              value: "300"
+            - name: WORKER_LISTER_IDS
+              value: "00000000-0000-0000-0000-000000000001"
+          envFrom:
+            - secretRef:
+                name: manzilo-backend-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

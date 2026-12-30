@@ -1,0 +1,144 @@
+# Manzilo edge proxy (nginx) — Deployment #3 of the semester project.
+# Mirrors deploy/nginx.conf and k8s/30-ingress.yaml routing, and gives the
+# cluster a second way in besides the ingress: the NodePort service below.
+# Concepts demonstrated: ConfigMap volume mount, Deployment, ReplicaSet/Pod,
+# ClusterIP Service, NodePort Service, resource requests/limits, tcpSocket
+# probes, rolling update strategy.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: manzilo-proxy-conf
+  namespace: manzilo
+  labels:
+    app.kubernetes.io/name: manzilo-proxy
+    app.kubernetes.io/part-of: manzilo
+data:
+  nginx.conf: |
+    worker_processes auto;
+    events {
+      worker_connections 512;
+    }
+    http {
+      upstream manzilo_backend {
+        server manzilo-backend:4000;
+      }
+      upstream manzilo_frontend {
+        server manzilo-frontend:3000;
+      }
+      server {
+        listen 80;
+        location /api/v1/ {
+          proxy_pass http://manzilo_backend;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+        location /health {
+          proxy_pass http://manzilo_backend;
+          proxy_set_header Host $host;
+        }
+        location / {
+          proxy_pass http://manzilo_frontend;
+          proxy_set_header Host $host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "upgrade";
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: manzilo-proxy
+  namespace: manzilo
+  labels:
+    app.kubernetes.io/name: manzilo-proxy
+    app.kubernetes.io/component: edge
+    app.kubernetes.io/part-of: manzilo
+spec:
+  replicas: 2
+  revisionHistoryLimit: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: manzilo-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: manzilo-proxy
+        app.kubernetes.io/component: edge
+        app.kubernetes.io/part-of: manzilo
+    spec:
+      containers:
+        - name: proxy
+          image: docker.io/library/nginx:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 15
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+      volumes:
+        - name: conf
+          configMap:
+            name: manzilo-proxy-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: manzilo-proxy
+  namespace: manzilo
+  labels:
+    app.kubernetes.io/name: manzilo-proxy
+    app.kubernetes.io/part-of: manzilo
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: manzilo-proxy
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# NodePort service — reach the app without an ingress controller:
+#   minikube:  minikube -n manzilo service manzilo-proxy-nodeport
+#   kind:      kubectl port-forward -n manzilo svc/manzilo-proxy-nodeport 8080:80
+apiVersion: v1
+kind: Service
+metadata:
+  name: manzilo-proxy-nodeport
+  namespace: manzilo
+  labels:
+    app.kubernetes.io/name: manzilo-proxy
+    app.kubernetes.io/part-of: manzilo
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: manzilo-proxy
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080
