@@ -69,7 +69,7 @@ jobs:
         with:
           context: frontend
           push: true
-          tags: ${{ env.IMAGE }}
+          tags: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/manzilo-frontend:${{ env.VERSION }}
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.PUBLIC_API_URL || '' }}
       - uses: azure/setup-kubectl@v4
