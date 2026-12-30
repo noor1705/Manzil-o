@@ -1,0 +1,45 @@
+# CronJob computing the admin digest on a schedule with the same backend image
+# (one-shot worker mode). Demonstrates the CronJob/Job concepts of Kubernetes:
+# schedule, concurrencyPolicy, history limits, restartPolicy on the job pod.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: manzilo-digest-refresh
+  namespace: manzilo
+  labels:
+    app.kubernetes.io/part-of: manzilo
+spec:
+  # Every 6 hours
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: manzilo-digest-refresh
+            app.kubernetes.io/part-of: manzilo
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: digest
+              image: docker.io/PLACEHOLDER_DOCKERHUB_USER/manzilo-backend:1.0.0
+              imagePullPolicy: IfNotPresent
+              command: ["node", "src/workers/digestWorker.js"]
+              args: ["--once"]
+              env:
+                - name: NODE_ENV
+                  value: production
+              envFrom:
+                - secretRef:
+                    name: manzilo-backend-secrets
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi

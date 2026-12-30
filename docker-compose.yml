@@ -1,0 +1,88 @@
+# Manzilo multi-container local stack.
+#
+#   manzilo-backend   Express API (build: ./backend)
+#   manzilo-frontend  Next.js standalone server (build: ./frontend)
+#   proxy             nginx reverse proxy — one origin for app + API
+#   seed              one-shot demo data seeder (compose profile "seed")
+#
+# Service names intentionally match the Kubernetes Service names
+# (manzilo-backend / manzilo-frontend) so deploy/nginx.conf works unchanged
+# in both Docker Compose and the cluster.
+#
+# Usage (Linux and Windows PowerShell alike):
+#   docker compose build
+#   docker compose up -d
+#   docker compose ps && docker compose logs -f proxy
+#   curl http://localhost:8080/health        # backend through the proxy
+#   docker compose --profile seed run --rm seed
+#   docker compose down
+name: manzilo
+
+services:
+  manzilo-backend:
+    build: ./backend
+    image: docker.io/${DOCKER_USER:-local}/manzilo-backend:dev
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+    # backend/.env is git-ignored; the stack still boots without it (demo
+    # fallbacks), which is also what lets CI run this compose file.
+    env_file:
+      - path: backend/.env
+        required: false
+    expose:
+      - "4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  manzilo-frontend:
+    build:
+      context: ./frontend
+      args:
+        # Empty = same-origin /api/v1, routed to the backend by the proxy.
+        NEXT_PUBLIC_API_URL: ""
+    image: docker.io/${DOCKER_USER:-local}/manzilo-frontend:dev
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      manzilo-backend:
+        condition: service_healthy
+      manzilo-frontend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  seed:
+    build: ./backend
+    image: docker.io/${DOCKER_USER:-local}/manzilo-backend:dev
+    profiles: ["seed"]
+    environment:
+      NODE_ENV: production
+      DEMO_MODE: "true"
+    env_file:
+      - path: backend/.env
+        required: false
+    command: ["node", "src/seeds/seedDemo.js"]
+    restart: "no"

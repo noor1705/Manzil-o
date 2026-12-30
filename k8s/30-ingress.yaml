@@ -1,0 +1,39 @@
+# Ingress for the nginx ingress controller (enable it in minikube/kind first).
+# Routing (paths are forwarded as-is — the backend serves /api/v1/... itself):
+#   /api/v1, /health -> backend service
+#   everything else   -> frontend service
+# With this rule the browser talks to one origin, and the frontend's default
+# same-origin API base works with no rebuild-time configuration.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: manzilo
+  namespace: manzilo
+  labels:
+    app.kubernetes.io/part-of: manzilo
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api/v1
+            pathType: Prefix
+            backend:
+              service:
+                name: manzilo-backend
+                port:
+                  number: 4000
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: manzilo-backend
+                port:
+                  number: 4000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: manzilo-frontend
+                port:
+                  number: 3000
